@@ -6,8 +6,8 @@ let
   serialize = import ./serialize.nix lib;
 
   tackSrc = fetchTarball {
-    url = "https://github.com/manic-systems/tack/archive/refs/tags/v1.0.0.tar.gz";
-    sha256 = "sha256-KhJb0NWLhj8AkD8uWEbXt179YlFLemk0OgOltw4jEk8=";
+    url = "https://github.com/manic-systems/tack/archive/refs/tags/v2.0.0.tar.gz";
+    sha256 = "sha256-CUECELH3ty3Imlmbt88IC+ZkUxHPyd3FHuN9WWG4P+c=";
   };
 
   cfg = flake-file.tack;
