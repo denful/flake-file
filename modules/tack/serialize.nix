@@ -6,6 +6,7 @@ let
     filterAttrs
     isList
     optional
+    concatMap
     optionals
     boolToString
     ;
@@ -14,6 +15,36 @@ let
   renderKey = k: if needsQuote k then ''"${k}"'' else k;
 
   str = s: ''"${lib.escape [ ''"'' "\\" ] s}"'';
+
+  fields = import ./fields.nix lib;
+  pinFields = builtins.attrNames fields;
+
+  snake =
+    name:
+    lib.concatMapStrings (c: if lib.toLower c == c then c else "_${lib.toLower c}") (
+      lib.stringToCharacters name
+    );
+
+  tomlValue =
+    v:
+    if builtins.isString v then
+      str v
+    else if builtins.isBool v then
+      boolToString v
+    else if isList v then
+      "[${concatStringsSep ", " (map tomlValue v)}]"
+    else
+      throw "tack serialize: cannot render ${builtins.typeOf v} as toml";
+
+  renderFields =
+    names: attrs:
+    concatMap (
+      k:
+      let
+        v = attrs.${k} or null;
+      in
+      optional (v != null && v != [ ]) "${snake k} = ${tomlValue v}"
+    ) names;
 
   # tack reads host and rev only from the url query, and host only on gitlab: urls
   representable =
@@ -27,6 +58,7 @@ let
       "tackType"
       "unpack"
     ]
+    ++ pinFields
     ++ optionals ((inp.url or "") == "") [
       "type"
       "owner"
@@ -104,31 +136,40 @@ let
       ++ optional ((inp.submodules or null) == true) "submodules = true"
       ++ optional ((inp.unpack or null) != null) "unpack = ${str inp.unpack}"
       ++ optional (followsTable name inp != null) "follows = ${followsTable name inp}"
+      ++ renderFields pinFields inp
     );
 
-  renderShorturls =
-    su:
-    optionals (su != { }) ([ "[shorturls]" ] ++ mapAttrsToList (k: v: "${renderKey k} = ${str v}") su);
+  renderStrTable =
+    title: t:
+    optionals (t != { }) (
+      [ "[${title}]" ] ++ mapAttrsToList (k: v: "${renderKey k} = ${tomlValue v}") t
+    );
 
-  renderAllFollow =
-    af:
-    optionals (af != { }) (
-      [ "[all_follow]" ]
-      ++ mapAttrsToList (
-        k: v:
-        if isList v then
-          "${renderKey k} = [${concatStringsSep ", " (map str v)}]"
-        else
-          "${renderKey k} = ${str v}"
-      ) af
+  renderOmitInputs =
+    names:
+    optionals (names != [ ]) [
+      "[omit_inputs]"
+      "names = ${tomlValue names}"
+    ];
+
+  renderGroups =
+    groups:
+    lib.concatLists (
+      mapAttrsToList (
+        name: group:
+        let
+          lines = renderFields pinFields group;
+        in
+        optional (lines != [ ]) (concatStringsSep "\n" ([ "[groups.${renderKey name}]" ] ++ lines))
+      ) groups
     );
 
   renderTack =
     cfg:
-    optionals ((cfg.recomposable or null) != null) [
-      "[tack]"
-      "recomposable = ${boolToString cfg.recomposable}"
-    ];
+    let
+      lines = renderFields [ "type" "fetchMode" "recomposable" ] cfg;
+    in
+    optionals (lines != [ ]) ([ "[tack]" ] ++ lines);
 in
 cfg:
 let
@@ -143,8 +184,11 @@ let
     header
   ]
   ++ section (renderTack cfg)
-  ++ section (renderShorturls (cfg.shorturls or { }))
-  ++ section (renderAllFollow (cfg.allFollow or { }))
+  ++ section (renderStrTable "shorturls" (cfg.shorturls or { }))
+  ++ section (renderStrTable "all_follow" (cfg.allFollow or { }))
+  ++ section (renderOmitInputs (cfg.omitInputs or [ ]))
+  ++ section (renderStrTable "signers" (cfg.signers or { }))
+  ++ renderGroups (cfg.groups or { })
   ++ mapAttrsToList renderInput (cfg.inputs or { });
 in
 concatStringsSep "\n\n" blocks + "\n"

@@ -4,6 +4,7 @@ let
   inherit (import ../lib.nix lib) inputsExpr;
 
   serialize = import ./serialize.nix lib;
+  fields = import ./fields.nix lib;
 
   tackSrc = fetchTarball {
     url = "https://github.com/manic-systems/tack/archive/refs/tags/v2.0.0.tar.gz";
@@ -12,12 +13,34 @@ let
 
   cfg = flake-file.tack;
 
+  pinType = lib.types.nullOr (
+    lib.types.enum [
+      "flake"
+      "fetch"
+      "fixed"
+    ]
+  );
+
+  inputOptions = fields // {
+    tackType = lib.mkOption {
+      type = pinType;
+      default = null;
+      description = "tack pin type. null defaults to flake (or fetch when `flake = false`).";
+    };
+    unpack = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.enum [
+          "tarball"
+          "file"
+        ]
+      );
+      default = null;
+      description = "tack unpack mode for fixed pins.";
+    };
+  };
+
   tackFields = builtins.mapAttrs (
-    _: inp:
-    lib.filterAttrs (_: v: v != null) {
-      tackType = inp.tackType or null;
-      unpack = inp.unpack or null;
-    }
+    _: inp: lib.filterAttrs (_: v: v != null) (builtins.intersectAttrs inputOptions inp)
   ) flake-file.inputs;
 
   inputs = builtins.mapAttrs (name: inp: (tackFields.${name} or { }) // inp) (
@@ -26,7 +49,16 @@ let
 
   pinsToml = serialize {
     inherit inputs;
-    inherit (cfg) shorturls allFollow recomposable;
+    inherit (cfg)
+      shorturls
+      allFollow
+      omitInputs
+      signers
+      groups
+      type
+      fetchMode
+      recomposable
+      ;
   };
 
   tackDir = "${flake-file.intoPath}/${cfg.lockDir}";
@@ -61,29 +93,7 @@ in
   options.flake-file.inputs = lib.mkOption {
     type = lib.types.lazyAttrsOf (
       lib.types.submodule {
-        options = {
-          tackType = lib.mkOption {
-            type = lib.types.nullOr (
-              lib.types.enum [
-                "flake"
-                "fetch"
-                "fixed"
-              ]
-            );
-            default = null;
-            description = "tack pin type. null defaults to flake (or fetch when `flake = false`).";
-          };
-          unpack = lib.mkOption {
-            type = lib.types.nullOr (
-              lib.types.enum [
-                "tarball"
-                "file"
-              ]
-            );
-            default = null;
-            description = "tack unpack mode for fixed pins.";
-          };
-        };
+        options = inputOptions;
       }
     );
   };
@@ -114,6 +124,30 @@ in
       description = "tack lock file name (written by tack update, read by nix).";
     };
 
+    type = lib.mkOption {
+      type = pinType;
+      default = null;
+      description = "Emit `[tack] type`, the default pin type for pins with no `tackType` and `flake = true`. null omits it (tack defaults to flake). With a non-flake default, set `tackType = \"flake\"` on flake pins.";
+    };
+
+    fetchMode = lib.mkOption {
+      inherit (fields.fetchMode) type default;
+      description = "Emit `[tack] fetch_mode`, the default fetch mode for `fetch` pins. null omits it (tack defaults to eval).";
+    };
+
+    omitInputs = lib.mkOption {
+      inherit (fields.omitInputs) type default;
+      example = [ "flake-compat" ];
+      description = "tack `[omit_inputs] names`: inputs dropped from every pin and its children, never fetched. An omitted input evaluates to null, so only omit inputs nothing evaluates. A pin's `keepInputs` overrides this.";
+    };
+
+    signers = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.either lib.types.str (lib.types.listOf lib.types.str));
+      default = { };
+      example = lib.literalExpression ''{ alice = "ssh-ed25519 AAAA..."; bob = [ "keys/bob.keys" ]; }'';
+      description = "tack `[signers]`: name -> key or key file (relative to the tack dir), or a list of them. Pins reference these names in `signers`.";
+    };
+
     recomposable = lib.mkOption {
       type = lib.types.nullOr lib.types.bool;
       default = true;
@@ -130,6 +164,20 @@ in
       type = lib.types.attrsOf (lib.types.either lib.types.str (lib.types.listOf lib.types.str));
       default = { };
       description = "tack `[all_follow]` rules: name -> target, or target -> [aliases].";
+    };
+
+    groups = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = removeAttrs fields [
+            "group"
+            "frozen"
+          ];
+        }
+      );
+      default = { };
+      example = lib.literalExpression ''{ desktop.excludeFollow = [ "nixpkgs" ]; }'';
+      description = "tack `[groups.<name>]` tables: keys applied to every pin whose `group` is that name. A pin can still set any of them itself.";
     };
 
     overrides = lib.mkOption {
