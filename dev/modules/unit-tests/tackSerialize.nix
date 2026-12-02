@@ -182,6 +182,143 @@ let
     expected = false;
   };
 
+  tests.tackSerialize."test exclude_follow" = {
+    expr = serialize {
+      inputs.foo = {
+        url = "x";
+        excludeFollow = [ "nixpkgs" ];
+      };
+    };
+    expected = header + "\n\n[inputs.foo]\nurl = \"x\"\nexclude_follow = [\"nixpkgs\"]\n";
+  };
+
+  tests.tackSerialize."test patches keep order" = {
+    expr = serialize {
+      inputs.foo = {
+        url = "x";
+        patches = [
+          "https://github.com/a/b/pull/1"
+          "patches/foo/local.patch"
+        ];
+      };
+    };
+    expected =
+      header
+      + "\n\n[inputs.foo]\nurl = \"x\"\npatches = [\"https://github.com/a/b/pull/1\", \"patches/foo/local.patch\"]\n";
+  };
+
+  tests.tackSerialize."test frozen true and rev" = {
+    expr = serialize {
+      inputs.a = {
+        url = "x";
+        frozen = true;
+      };
+      inputs.b = {
+        url = "y";
+        frozen = "abc123";
+      };
+    };
+    expected =
+      header
+      + "\n\n[inputs.a]\nurl = \"x\"\nfrozen = true\n\n[inputs.b]\nurl = \"y\"\nfrozen = \"abc123\"\n";
+  };
+
+  tests.tackSerialize."test group tag and tags_from" = {
+    expr = serialize {
+      inputs.foo = {
+        url = "x";
+        group = "desktop";
+        tag = "v{version}";
+        tagsFrom = "https://example.org/tags";
+      };
+    };
+    expected =
+      header
+      + "\n\n[inputs.foo]\nurl = \"x\"\ngroup = \"desktop\"\ntag = \"v{version}\"\ntags_from = \"https://example.org/tags\"\n";
+  };
+
+  tests.tackSerialize."test unset and empty fields render nothing" = {
+    expr = serialize {
+      inputs.foo = {
+        url = "x";
+        excludeFollow = [ ];
+        patches = [ ];
+        frozen = null;
+        group = null;
+      };
+    };
+    expected = header + "\n\n[inputs.foo]\nurl = \"x\"\n";
+  };
+
+  tests.tackSerialize."test groups table" = {
+    expr = serialize {
+      groups.desktop.excludeFollow = [ "nixpkgs" ];
+      groups.empty = { };
+    };
+    expected = header + "\n\n[groups.desktop]\nexclude_follow = [\"nixpkgs\"]\n";
+  };
+
+  tests.tackSerialize."test tack table type and fetch_mode" = {
+    expr = serialize {
+      type = "fetch";
+      fetchMode = "build";
+      recomposable = true;
+    };
+    expected = header + "\n\n[tack]\ntype = \"fetch\"\nfetch_mode = \"build\"\nrecomposable = true\n";
+  };
+
+  tests.tackSerialize."test omit_inputs table" = {
+    expr = serialize {
+      omitInputs = [
+        "flake-compat"
+        "tack:cachix"
+      ];
+    };
+    expected = header + "\n\n[omit_inputs]\nnames = [\"flake-compat\", \"tack:cachix\"]\n";
+  };
+
+  tests.tackSerialize."test signers table" = {
+    expr = serialize {
+      signers = {
+        alice = "ssh-ed25519 AAAA";
+        bob = [
+          "keys/bob.keys"
+          "keys/bob.asc"
+        ];
+      };
+    };
+    expected =
+      header
+      + "\n\n[signers]\nalice = \"ssh-ed25519 AAAA\"\nbob = [\"keys/bob.keys\", \"keys/bob.asc\"]\n";
+  };
+
+  tests.tackSerialize."test pin omit keep signers fetch_mode" = {
+    expr = serialize {
+      inputs.foo = {
+        url = "x";
+        flake = false;
+        fetchMode = "build";
+        omitInputs = [ "flake-compat" ];
+        keepInputs = [ "cachix" ];
+        signers = [ "alice" ];
+      };
+    };
+    expected =
+      header
+      + "\n\n[inputs.foo]\nurl = \"x\"\ntype = \"fetch\"\nfetch_mode = \"build\"\nkeep_inputs = [\"cachix\"]\nomit_inputs = [\"flake-compat\"]\nsigners = [\"alice\"]\n";
+  };
+
+  tests.tackSerialize."test group omit_inputs and signers" = {
+    expr = serialize {
+      groups.desktop = {
+        omitInputs = [ "nix-github-actions" ];
+        signers = [ "alice" ];
+      };
+    };
+    expected =
+      header + "\n\n[groups.desktop]\nomit_inputs = [\"nix-github-actions\"]\nsigners = [\"alice\"]\n";
+  };
+
   tests.tackSerialize."test inputs sorted by name" = {
     expr = serialize {
       inputs.zeta.url = "z";
