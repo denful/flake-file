@@ -8,6 +8,7 @@ let
   inherit (import ./../dev/modules/_lib lib)
     autoFollowIgnores
     inputsExpr
+    selectInputs
     isNonEmptyString
     mergeAutoFollows
     priorityMapAttrsToList
@@ -22,11 +23,13 @@ let
   existingInputs =
     if auto-follow.enable then (import "${top.inputs.self}/flake.nix").inputs or { } else { };
 
+  flakeInputsConfig = selectInputs "flake" flake-file.inputBackend flake-file.inputs;
+
   renderedInputs =
     let
-      expr = flake-file.preProcess (inputsExpr flake-file.inputs);
+      expr = flake-file.preProcess (inputsExpr flakeInputsConfig);
     in
-    if auto-follow.enable then mergeAutoFollows flake-file.inputs expr existingInputs else expr;
+    if auto-follow.enable then mergeAutoFollows flakeInputsConfig expr existingInputs else expr;
 
   unformatted =
     let
@@ -115,7 +118,7 @@ let
     pkgs:
     pkgs.writeText "flake-edit.toml" ''
       [follow]
-      ignore = ${builtins.toJSON (autoFollowIgnores flake-file.inputs)}
+      ignore = ${builtins.toJSON (autoFollowIgnores flakeInputsConfig)}
       transitive_min = 0
       aliases = {}
     '';

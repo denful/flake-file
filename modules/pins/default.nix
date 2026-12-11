@@ -4,9 +4,9 @@
 { lib, config, ... }:
 let
   inherit (config) flake-file;
-  inherit (import ../lib.nix lib) inputsExpr nixCode;
+  inherit (import ../lib.nix lib) inputsExpr nixCode selectInputs;
 
-  inputs = flake-file.preProcess (inputsExpr flake-file.inputs);
+  inputs = backend: flake-file.preProcess (inputsExpr (selectInputs backend flake-file.inputBackend flake-file.inputs));
 
   # Synthesise a canonical URL from attrset-form inputs (no url field).
   gitHostScheme = {
@@ -45,11 +45,11 @@ let
 
   inputUrl = input: if input.url or "" != "" then input.url else syntheticUrl input;
 
-  pinnableInputs = lib.filterAttrs (_: input: inputUrl input != null) inputs;
+  pinnableInputs = backend: lib.filterAttrs (_: input: inputUrl input != null) (inputs backend);
 
   # Seed the runtime queue with one tab-separated "name\turl" line per declared input.
-  queueSeed = lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (name: input: "${name}\t${inputUrl input}") pinnableInputs
+  queueSeed = backend: lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (name: input: "${name}\t${inputUrl input}") (pinnableInputs backend)
   );
 
   # Collect names of inputs that set `follows` (to another input, or "" to drop it) at any
@@ -69,8 +69,8 @@ let
 
   # Pins share one flat namespace, so a declared top-level input keeps its pin even when a
   # nested input of the same name follows something.
-  skipSet = lib.concatStringsSep "\n" (
-    lib.subtractLists (lib.attrNames pinnableInputs) (collectFollowing inputs)
+  skipSet = backend: lib.concatStringsSep "\n" (
+    lib.subtractLists (lib.attrNames (pinnableInputs backend)) (collectFollowing (inputs backend))
   );
 
   # The `follows` declared at every level, and nothing else. A pin file can't record a follow, so
@@ -88,10 +88,10 @@ let
       ) inputMap
     );
 
-  followsNix = ''
+  followsNix = backend: ''
     # Written by flake-file from flake-file.inputs; do not edit.
     # The follows declared there, for with-inputs: pass this file as (or with) its overrides.
-    ${nixCode { expr = followsOf inputs; }}
+    ${nixCode { expr = followsOf (inputs backend); }}
   '';
 
   mkPinWriter =
@@ -113,8 +113,10 @@ let
       ];
       runtimeEnv = {
         out = flake-file.intoPath;
-        inherit lockDir queueSeed skipSet;
-        followsFile = pkgs.writeText "follows.nix" followsNix;
+        inherit lockDir;
+        queueSeed = queueSeed (lib.removePrefix "write-" name);
+        skipSet = skipSet (lib.removePrefix "write-" name);
+        followsFile = pkgs.writeText "follows.nix" (followsNix (lib.removePrefix "write-" name));
         formatter = lib.getExe (flake-file.formatter pkgs);
         trackPinUrls = if flake-file.trackPinUrls then "1" else "";
       };

@@ -1,7 +1,7 @@
 { lib, config, ... }:
 let
   inherit (config) flake-file;
-  inherit (import ../lib.nix lib) inputsExpr;
+  inherit (import ../lib.nix lib) inputsExpr selectInputs;
 
   serialize = import ./serialize.nix lib;
   fields = import ./fields.nix lib;
@@ -39,12 +39,14 @@ let
     };
   };
 
+  tackInputsConfig = selectInputs "tack" flake-file.inputBackend flake-file.inputs;
+
   tackFields = builtins.mapAttrs (
     _: inp: lib.filterAttrs (_: v: v != null) (builtins.intersectAttrs inputOptions inp)
-  ) flake-file.inputs;
+  ) tackInputsConfig;
 
   inputs = builtins.mapAttrs (name: inp: (tackFields.${name} or { }) // inp) (
-    flake-file.preProcess (inputsExpr flake-file.inputs)
+    flake-file.preProcess (inputsExpr tackInputsConfig)
   );
 
   pinsToml = serialize {

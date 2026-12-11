@@ -26,3 +26,12 @@ nix run .#write-lock
 `[tack] recomposable = true` lets another tack flake pass `tackOverrides` into
 this one. The flake entrypoint threads the real `self.outPath` so module paths
 resolve against the locked flake source.
+
+## Sharing inputs with the Flake writer
+
+By default, inputs are available to every enabled writer, preserving the existing
+behavior. To choose a default owner, set `flake-file.inputBackend`, for example
+to `"flake"`. Inputs without an explicit `backend` then go to that writer; set
+`backend = "tack"` on individual inputs that Tack should manage. An explicit
+per-input `backend` overrides the default. Supported values are `"flake"`,
+`"tack"`, `"npins"`, `"lon"`, and `"niv"`.
