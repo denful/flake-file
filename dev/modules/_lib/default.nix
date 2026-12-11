@@ -59,7 +59,8 @@ let
       lib.filterAttrs (
         _: input:
         let
-          selectedBackend = input.backend or defaultBackend;
+          inputBackend = input.backend or null;
+          selectedBackend = if inputBackend == null then defaultBackend else inputBackend;
         in
         selectedBackend == null || selectedBackend == backend
       ) inputs

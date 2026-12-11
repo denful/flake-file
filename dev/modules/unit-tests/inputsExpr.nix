@@ -9,7 +9,7 @@ let
 
   tests.inputsExpr."default backend can be overridden per input" = {
     expr = selectInputs "flake" "flake" {
-      defaultFlake.url = "default";
+      defaultFlake = { url = "default"; backend = null; };
       tackPin = { url = "tack"; backend = "tack"; };
     };
     expected = {
