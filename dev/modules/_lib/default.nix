@@ -54,6 +54,17 @@ let
       ) inputs
     );
 
+  selectInputs = backend: defaultBackend: inputs:
+    lib.mapAttrs (_: input: removeAttrs input [ "backend" ]) (
+      lib.filterAttrs (
+        _: input:
+        let
+          selectedBackend = input.backend or defaultBackend;
+        in
+        selectedBackend == null || selectedBackend == backend
+      ) inputs
+    );
+
   inputsExpr = lib.mapAttrs (
     _name: input:
     mergeNonEmptyAttrs input {
@@ -270,6 +281,7 @@ in
   inherit
     autoFollowIgnores
     inputsExpr
+    selectInputs
     isNonEmptyString
     mergeAutoFollows
     priorityComparator
