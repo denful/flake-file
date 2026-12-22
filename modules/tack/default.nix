@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+{ lib, config, ... }@top:
 let
   inherit (config) flake-file;
   inherit (import ../lib.nix lib) inputsExpr;
@@ -61,6 +61,7 @@ let
       ;
   };
 
+  pinsFile = pkgs: pkgs.writeText "pins.toml" pinsToml;
   tackDir = "${flake-file.intoPath}/${cfg.lockDir}";
 
   resolverExists = lib.hasPrefix "/" tackDir && builtins.pathExists "${tackDir}/default.nix";
@@ -80,15 +81,45 @@ let
         TACK_DIR=${lib.escapeShellArg tackDir}
         export TACK_DIR
         mkdir -p "$TACK_DIR"
-        cp ${pkgs.writeText "pins.toml" pinsToml} "$TACK_DIR/${cfg.pinsFile}"
+        cp ${pinsFile pkgs} "$TACK_DIR/${cfg.pinsFile}"
         chmod +w "$TACK_DIR/${cfg.pinsFile}"
         [ -e "$TACK_DIR/default.nix" ] || tack init --resolver
         exec tack update "$@"
       '';
     };
+
+  check-tack =
+    pkgs:
+    let
+      file = "${tackDir}/${cfg.pinsFile}";
+      # Only the checked-in pins should affect the check, not the entire flake.
+      committed = builtins.path {
+        name = "pins.toml";
+        path = if lib.hasPrefix "/" file then file else "${top.inputs.self}/${file}";
+      };
+    in
+    pkgs.runCommand "check-tack"
+      {
+        nativeBuildInputs = [ pkgs.diffutils ];
+        preferLocalBuild = true;
+      }
+      ''
+        if ! diff -u --label ${lib.escapeShellArg file} --label generated ${committed} ${pinsFile pkgs}; then
+          echo "Run write-tack to regenerate the pins." >&2
+          exit 1
+        fi
+        touch "$out"
+      '';
 in
 {
   config.flake-file.apps = { inherit write-tack; };
+
+  options.flake-file.check-tack = lib.mkOption {
+    type = lib.types.functionTo lib.types.package;
+    default = check-tack;
+    readOnly = true;
+    description = "Build a check that compares the committed Tack pins with the output of write-tack without running tack update.";
+  };
 
   options.flake-file.inputs = lib.mkOption {
     type = lib.types.lazyAttrsOf (

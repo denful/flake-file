@@ -150,6 +150,13 @@ jobs:
           set -e -o pipefail
           cd templates/tack
           local_flake_file='tackOverrides.flake-file = import ./../../modules;'
+          check_tack="((import ./.) { $local_flake_file }).checks.\${builtins.currentSystem}.check-tack"
+          nix build -L --no-link --impure --expr "$check_tack"
+          echo '# stale' >> .tack/pins.toml
+          if nix build -L --no-link --impure --expr "$check_tack"; then
+            echo "check-tack accepted stale pins" >&2
+            exit 1
+          fi
           nix build -L --impure --expr "
             ((import ./.) { $local_flake_file }).packages.\${builtins.currentSystem}.write-tack
           "
