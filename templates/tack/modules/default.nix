@@ -19,8 +19,12 @@
   ];
 
   perSystem =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     {
+      # The template lock may still pin a flake-file without check-tack.
+      checks = lib.optionalAttrs (config.flake-file ? check-tack) {
+        check-tack = config.flake-file.check-tack pkgs;
+      };
       packages.write-tack = config.flake-file.apps.write-tack pkgs;
       packages.write-lock = config.flake-file.apps.write-lock pkgs;
       devShells.default = pkgs.mkShellNoCC {

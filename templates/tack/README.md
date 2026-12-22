@@ -21,6 +21,20 @@ nix run .#write-lock
 `write-tack`. You can also call `write-tack` directly, passing through any
 `tack update` arguments (e.g. `write-tack <input>` to update one input).
 
+## Check pins
+
+After updating the template's flake-file pin, `nix flake check` compares
+`.tack/pins.toml` with the declarations in your modules. It shows a diff
+if they disagree. The check runs without invoking Tack or updating the lock.
+
+To enable the same check in an existing flake-parts configuration, add
+the following to your `perSystem` module, where `config` is the top-level
+module configuration.
+
+```nix
+checks.check-tack = config.flake-file.check-tack pkgs;
+```
+
 ## Recomposability
 
 `[tack] recomposable = true` lets another tack flake pass `tackOverrides` into
