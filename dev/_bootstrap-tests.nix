@@ -30,6 +30,18 @@ let
     outputs = _: { };
   };
 
+  formatter-home = bootstrap {
+    flake-file.formatter =
+      pkgs:
+      pkgs.writeShellScriptBin "test-formatter" ''
+        set -eu
+        test -f "$1"
+        mkdir -p "$HOME/.cache/formatter"
+        echo "# formatted" >> "$1"
+      '';
+    outputs = _: { };
+  };
+
   all-inputs-schemes = bootstrap {
     inputs.simple.url = "github:denful/empty-flake";
     inputs.withBranch.url = "github:denful/empty-flake/main";
@@ -227,6 +239,15 @@ let
       write-flake
       cat ${outdir}/flake.nix
       grep github:denful/empty-flake ${outdir}/flake.nix
+    '';
+  };
+
+  test-flake-formatter-home = pkgs.writeShellApplication {
+    name = "test-flake-formatter-home";
+    runtimeInputs = [ (formatter-home.flake-file.apps.write-flake pkgs) ];
+    text = ''
+      write-flake
+      grep -Fx '# formatted' ${outdir}/flake.nix
     '';
   };
 
@@ -820,6 +841,7 @@ pkgs.mkShell {
     test-inputs
     test-flake
     test-flake-quoted-name
+    test-flake-formatter-home
     test-flake-parts-builder-nixconfig
     test-flake-stale-lock-flake-attr
     test-bootstrap-all-inputs
