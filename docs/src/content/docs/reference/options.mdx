@@ -16,15 +16,32 @@ See the source: [`modules/options/default.nix`](https://github.com/denful/flake-
 | `flake-file.outputs` | `str` | Literal Nix expression for the `outputs` function |
 | `flake-file.formatter` | `pkgs -> drv` | Function producing the formatter used on the generated file |
 | `flake-file.do-not-edit` | `str` | Header comment written at the top of the generated file |
+| `flake-file.inputBackend` | `nullOr enum` | Default writer for inputs without an explicit `backend`; `null` keeps them available to every enabled writer (default: `null`) |
 | `flake-file.trackPinUrls` | `bool` | Keep the pin URL sidecar used by `write-npins`/`write-lon`/`write-niv` to re-pin changed inputs (default: `true`) |
 | `flake-file.lon.lockDir` | `str` | Directory holding `lon.nix` and `lon.lock`, relative to intoPath (default: `"."`) |
 
 ## Input Options
 
-Each input is declared under `flake-file.inputs.<name>`.
+Each input is declared under `flake-file.inputs.<name>`. By default, an input without
+`backend` is available to every enabled writer, preserving existing behavior. Set
+`flake-file.inputBackend` to choose a default owner; an explicit per-input `backend`
+overrides it. For example, this sends ordinary inputs to Flake and `my-tool` to Tack:
+
+```nix
+flake-file = {
+  inputBackend = "flake";
+  inputs.my-tool = {
+    backend = "tack";
+    url = "github:owner/my-tool";
+  };
+};
+```
+
+The supported backend names are `flake`, `tack`, `npins`, `lon`, and `niv`.
 
 | Option | Type | Description |
 |---|---|---|
+| `flake-file.inputs.<name>.backend` | `nullOr enum` | Input owner: `flake`, `tack`, `npins`, `lon`, or `niv`; overrides `flake-file.inputBackend` |
 | `flake-file.inputs.<name>.url` | `str` | Source URL — e.g. `github:owner/repo` |
 | `flake-file.inputs.<name>.type` | `str` | Reference type — `github`, `path`, `git`, etc. |
 | `flake-file.inputs.<name>.owner` | `str` | Owner (for typed VCS refs) |

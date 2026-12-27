@@ -4,7 +4,54 @@ let
     autoFollowIgnores
     inputsExpr
     mergeAutoFollows
+    selectInputs
     ;
+
+  tests.inputsExpr."default backend can be overridden per input" = {
+    expr = selectInputs "flake" "flake" {
+      defaultFlake = { url = "default"; backend = null; };
+      tackPin = { url = "tack"; backend = "tack"; };
+    };
+    expected = {
+      defaultFlake.url = "default";
+    };
+  };
+
+  tests.inputsExpr."backend selection preserves defaults and strips metadata" = {
+    expr = selectInputs "flake" null {
+      shared.url = "shared";
+      flakeOnly = { url = "flake"; backend = "flake"; };
+      tackOnly = { url = "tack"; backend = "tack"; };
+    };
+    expected = {
+      shared.url = "shared";
+      flakeOnly.url = "flake";
+    };
+  };
+
+  tests.inputsExpr."backend selection includes unselected inputs for tack" = {
+    expr = selectInputs "tack" null {
+      shared.url = "shared";
+      flakeOnly = { url = "flake"; backend = "flake"; };
+      tackOnly = { url = "tack"; backend = "tack"; };
+    };
+    expected = {
+      shared.url = "shared";
+      tackOnly.url = "tack";
+    };
+  };
+
+  tests.inputsExpr."backend selection supports pin writers" = {
+    expr = selectInputs "npins" null {
+      shared.url = "shared";
+      npinsOnly = { url = "npins"; backend = "npins"; };
+      tackOnly = { url = "tack"; backend = "tack"; };
+    };
+    expected = {
+      shared.url = "shared";
+      npinsOnly.url = "npins";
+    };
+  };
 
   tests.inputsExpr."test on empty inputs" = {
     expr = inputsExpr { };

@@ -35,6 +35,11 @@ let
     type = lib.types.lazyAttrsOf (
       lib.types.submodule {
         options = {
+          backend = lib.mkOption {
+            description = "Writer that owns this input. null keeps it available to every enabled writer.";
+            default = null;
+            type = lib.types.nullOr (lib.types.enum [ "flake" "tack" "npins" "lon" "niv" ]);
+          };
           url = lib.mkOption {
             description = "source url";
             default = "";
@@ -131,5 +136,12 @@ let
 
 in
 {
-  options.flake-file.inputs = inputs-option;
+  options.flake-file = {
+    inputBackend = lib.mkOption {
+      description = "Default writer for inputs without an explicit backend. null keeps them available to every enabled writer.";
+      default = null;
+      type = lib.types.nullOr (lib.types.enum [ "flake" "tack" "npins" "lon" "niv" ]);
+    };
+    inputs = inputs-option;
+  };
 }
