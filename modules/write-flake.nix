@@ -17,7 +17,7 @@ let
   inherit (config.flake-file.style) sep sortPriority;
 
   flake-file = config.flake-file;
-  auto-follow = flake-file.auto-follow;
+  auto-follow.enable = flake-file.emitInputs && flake-file.auto-follow.enable;
 
   existingInputs =
     if auto-follow.enable then (import "${top.inputs.self}/flake.nix").inputs or { } else { };
@@ -26,7 +26,12 @@ let
     let
       expr = flake-file.preProcess (inputsExpr flake-file.inputs);
     in
-    if auto-follow.enable then mergeAutoFollows flake-file.inputs expr existingInputs else expr;
+    if !flake-file.emitInputs then
+      { }
+    else if auto-follow.enable then
+      mergeAutoFollows flake-file.inputs expr existingInputs
+    else
+      expr;
 
   unformatted =
     let
@@ -234,6 +239,16 @@ let
       '';
 in
 {
+  options.flake-file.emitInputs = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether to include declared inputs in flake.nix. Disable this to write
+      an empty inputs set and skip automatic follows when another backend
+      such as Tack resolves the inputs.
+    '';
+  };
+
   config.flake-file.apps = { inherit write-flake; };
   options.flake-file.check-flake-file = lib.mkOption {
     default = check-flake-file;

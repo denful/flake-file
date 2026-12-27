@@ -20,6 +20,7 @@ let
   };
 
   tack-test = bootstrap {
+    flake-file.emitInputs = false;
     inputs.empty.url = "github:denful/empty-flake";
     outputs = _: { };
   };
@@ -776,10 +777,14 @@ let
   test-tack = pkgs.writeShellApplication {
     name = "test-tack";
     runtimeInputs = [
+      (tack-test.flake-file.apps.write-flake pkgs)
       (tack-test.flake-file.apps.write-tack pkgs)
+      pkgs.nix
       pkgs.jq
     ];
     text = ''
+      write-flake
+      (cd ${outdir} && nix-instantiate --eval -E '(import ./flake.nix).inputs == { }') | grep -Fx true
       write-tack
       cat ${outdir}/.tack/pins.toml
       grep github:denful/empty-flake ${outdir}/.tack/pins.toml

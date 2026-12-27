@@ -134,4 +134,6 @@ Source: [`modules/unflake`](https://github.com/denful/flake-file/tree/main/modul
 
 Defines `flake-file` options for [tack](https://github.com/manic-systems/tack)-based environments: flake-like TOML pins, lazily fetched, with no `flake.lock`. Exposes `write-tack`, which renders `flake-file.inputs` into `.tack/pins.toml` and runs `tack update` to produce `.tack/pins.lock.json`. Extends `flake-file.inputs.<name>` with `tackType` (`flake`/`fetch`/`fixed`), `unpack` (`tarball`/`file`), `excludeFollow`, `fetchMode`, `frozen`, `group`, `keepInputs`, `omitInputs`, `patches`, `signers`, `tag` and `tagsFrom` pin fields, which render as the matching snake_case pins.toml keys. Configure via `flake-file.tack.*` (package, default pin `type` and `fetchMode`, shorturls, all-follow rules, global `omitInputs`, `signers` keys, groups, recomposability, resolver overrides). An omitted input evaluates to null, so only omit inputs nothing evaluates.
 
+When using both `flakeModules.flake` and `flakeModules.tack`, set `flake-file.emitInputs = false;` to keep all declared inputs in Tack and generate `inputs = { };` in `flake.nix`. This also skips automatic follows for the native flake. The default is `true`.
+
 Source: [`modules/tack`](https://github.com/denful/flake-file/tree/main/modules/tack)
