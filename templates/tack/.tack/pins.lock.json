@@ -1,10 +1,10 @@
 {
   "flake-file": {
-    "lastModified": 1779051720,
-    "narHash": "sha256-+jbXnODsR19pFKB0x/6kHhFgW6yV6N+CGClFr45eDU8=",
-    "owner": "vic",
+    "lastModified": 1796241694,
+    "narHash": "sha256-AShOpvtpN9K0AfevWIlV6yjnL6Nb2tUsp4gjPVqs6t8=",
+    "owner": "denful",
     "repo": "flake-file",
-    "rev": "c58eb27d9434e5be0c8693f1eb18d47035bc21ba",
+    "rev": "14e9d8273253aaa23477b3b2ac039db6922f307a",
     "type": "github"
   },
   "flake-parts": {
