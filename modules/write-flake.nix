@@ -105,6 +105,7 @@ let
       preferLocalBuild = true;
       phases = [ "format" ];
       format = ''
+        export HOME="$TMPDIR"
         cp $unformattedPath flake.nix
         ${pkgs.lib.getExe (flake-file.formatter pkgs)} flake.nix
         cp flake.nix $out
@@ -223,6 +224,7 @@ let
         set -e
         diff -u ${root}/flake.nix ${formatted pkgs}
         ${lib.optionalString auto-follow.enable ''
+          export HOME="$TMPDIR"
           cp ${root}/flake.nix flake.nix
           cp ${root}/flake.lock flake.lock
           chmod u+w flake.nix flake.lock
